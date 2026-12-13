@@ -1,0 +1,16 @@
+# Local model weights & match media
+models/
+data/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+
+# Node / Renderers
+node_modules/
+.DS_Store
