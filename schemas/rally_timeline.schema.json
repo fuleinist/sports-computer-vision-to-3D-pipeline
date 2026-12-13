@@ -1,0 +1,76 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "RallyTimeline",
+  "type": "object",
+  "required": ["metadata", "players", "frames"],
+  "properties": {
+    "metadata": {
+      "type": "object",
+      "required": ["sport", "league", "fps", "arena_config"],
+      "properties": {
+        "sport": { "type": "string" },
+        "league": { "type": "string" },
+        "fps": { "type": "number" },
+        "arena_config": { "type": "string" },
+        "court_dimensions": {
+          "type": "object",
+          "properties": {
+            "length": { "type": "number" },
+            "width": { "type": "number" },
+            "net_height": { "type": "number" }
+          }
+        }
+      }
+    },
+    "players": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["track_id"],
+        "properties": {
+          "track_id": { "type": "integer" },
+          "team": { "type": "string" },
+          "jersey": { "type": "string" },
+          "role": { "type": "string" }
+        }
+      }
+    },
+    "frames": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["frame", "players"],
+        "properties": {
+          "frame": { "type": "integer" },
+          "ball": {
+            "type": ["object", "null"],
+            "properties": {
+              "x": { "type": "number" },
+              "y": { "type": "number" },
+              "z": { "type": "number" },
+              "confidence": { "type": "number" }
+            }
+          },
+          "players": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["track_id", "root_pos"],
+              "properties": {
+                "track_id": { "type": "integer" },
+                "root_pos": {
+                  "type": "array",
+                  "items": { "type": "number" },
+                  "minItems": 3,
+                  "maxItems": 3
+                },
+                "keypoints_2d": { "type": "array" },
+                "keypoints_3d": { "type": "array" }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
