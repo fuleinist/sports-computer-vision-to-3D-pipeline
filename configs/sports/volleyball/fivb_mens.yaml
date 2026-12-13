@@ -1,0 +1,30 @@
+sport: volleyball
+league: fivb_mens
+
+arena:
+  type: court_with_net
+  length_m: 18.0
+  width_m: 9.0
+  net_height_m: 2.43
+  homography_anchors:
+    top_left: [-4.5, 9.0]
+    top_right: [4.5, 9.0]
+    bottom_left: [-4.5, -9.0]
+    bottom_right: [4.5, -9.0]
+    attack_left_top: [-4.5, 3.0]
+    attack_right_top: [4.5, 3.0]
+    attack_left_bottom: [-4.5, -3.0]
+    attack_right_bottom: [4.5, -3.0]
+
+ball:
+  model_path: models/balls/volleyball_yolo.onnx
+  radius_m: 0.105
+  gravity_mps2: 9.81
+  z_estimation_mode: parabolic_contacts
+
+roster:
+  players_per_side: 6
+  roles: ["S", "OH", "MB", "OPP", "L"]
+
+events:
+  taxonomy: ["serve", "receive", "set", "spike", "block", "dig", "point"]
