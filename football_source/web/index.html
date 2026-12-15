@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Shape of this play</title>
+<style>
+  body {font:16px/1.5 system-ui;background:#101d22;color:#eaf1ed;margin:3vw}
+  h1 {margin:0} button,input,select {padding:.55rem;margin:.25rem;font:inherit}
+  button {background:#aff2cd;color:#14251d;border:none;border-radius:.3rem}
+  button:disabled {opacity:.5} button:enabled {cursor:pointer}
+  #views {display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:1rem}
+  iframe,video,canvas {border:0;width:100%;background:#162e27}
+  iframe {aspect-ratio:1.9} #scrub {width:90%} output {display:block;color:#aff2cd}
+</style>
+<h1>Shape of this play</h1>
+<p>Local source test · Only the synthetic fixture has player tracking. Use authorized video only.</p>
+<select id="mode" aria-label="Source">
+  <option>Fixture</option><option>Live page</option><option>File</option>
+</select>
+<span id="pageConfig" hidden>
+  <input id="url" value="http://127.0.0.1:4173/live" size="28" aria-label="Page URL">
+  <input id="selector" value="#game" size="9" aria-label="Video selector">
+</span>
+<span id="fileConfig" hidden>
+  <input id="file" type="file" accept="video/*">
+  <label><input type="checkbox" id="synthetic">Recorded fixture</label>
+</span>
+<button id="start">Start</button><button id="share">Share video tab</button>
+<button id="stop" disabled>Stop</button>
+<output id="status" role="status">Stopped</output>
+<output id="stats"></output>
+<div id="views">
+  <section>
+    <h2>Source preview</h2>
+    <iframe hidden title="Controlled video page" id="page"></iframe>
+    <video hidden id="preview" muted playsinline controls></video>
+    <section hidden id="crop">
+      <label>Video only (x,y,width,height) <input id="rect"></label>
+      <button id="confirm">Confirm crop</button>
+      <canvas id="cropped"></canvas>
+    </section>
+  </section>
+  <section>
+    <h2>Overhead · yards</h2>
+    <canvas id="field" width="720" height="320"></canvas>
+    <output id="overlay">No calibration</output>
+    <button id="calibrate" disabled>Calibrate</button>
+    <label>Scrimmage (yards from west end line)
+      <input type="number" id="line" min="0" max="120" placeholder="—">
+    </label>
+    <div>
+      <button id="snap" disabled>Mark snap</button>
+      <button id="end" disabled>End play</button>
+      <button id="replay" disabled>Replay</button>
+      <button id="back" disabled>Live</button>
+    </div>
+    <input type="range" id="scrub" aria-label="Replay time" min="0" value="0" disabled>
+  </section>
+</div>
+<script type="module" src="/web/app.mjs"></script>
+</html>

@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Fixed sideline fixture</title>
+<style>body {margin:0;background:#172822;color:white} video {width:100%;display:block}</style>
+<video id="game" muted autoplay controls playsinline></video>
+<button id="record">Record 20 s fixture</button>
+<a id="file" download="fixture.webm"></a>
+<a id="truth" download="fixture.json"></a>
+<script type="module">
+  const canvas = document.createElement("canvas");
+  canvas.width = 720;
+  canvas.height = 320;
+  const ctx = canvas.getContext("2d");
+  const game = document.querySelector("video");
+  const stream = canvas.captureStream(30);
+  game.srcObject = stream;
+  const record = document.querySelector("button");
+  let recorder, start = performance.now(), labels = [];
+
+  function draw() {
+    const ms = Math.floor(performance.now() - start) % 20000;
+    if (ms >= 14000 && ms < 16000) return; // No new video frames.
+    const cut = ms >= 9000 && ms < 10500;
+    ctx.fillStyle = cut ? "#342639" : "#155e36";
+    ctx.fillRect(0, 0, 720, 320);
+    const players = [];
+    if (!cut) {
+      ctx.fillStyle = "#559977";
+      for (let x = 60; x <= 660; x += 30) ctx.fillRect(x, 0, 1, 320);
+      ctx.fillStyle = "white";
+      for (const x of [60, 660]) for (const y of [12, 308]) ctx.fillRect(x-5, y-5, 11, 11);
+      ctx.fillStyle = "cyan";
+      for (let i = 0; i < 4; i++) {
+        const x = 330 + 200 * Math.sin(ms / 4000 + i);
+        const y = 58 + i * 65 + 15 * Math.sin(ms / 1500);
+        ctx.beginPath();
+        ctx.arc(x, y, 8, 0, 2 * Math.PI);
+        ctx.fill();
+        players.push({id:i, x_m:x / 6 * 0.9144, y_m:y / 6 * 0.9144});
+      }
+    }
+    if (recorder?.state === "recording") labels.push({elapsed_ms:ms, cut, players});
+  }
+  setInterval(draw, 1000 / 30);
+  record.onclick = () => {
+    recorder = new MediaRecorder(stream, {mimeType:"video/webm"});
+    record.disabled = true;
+    labels = [];
+    start = performance.now();
+    recorder.ondataavailable = ({data}) => {
+      publish("file", data);
+      publish("truth", new Blob([JSON.stringify(labels)]));
+      record.disabled = false;
+    };
+    recorder.start();
+    setTimeout(() => recorder.stop(), 20000);
+  };
+  function publish(id, blob) {
+    const link = document.getElementById(id);
+    if (!(link instanceof HTMLAnchorElement)) return;
+    URL.revokeObjectURL(link.href);
+    link.href = URL.createObjectURL(blob);
+    link.textContent = link.download;
+  }
+  window.addEventListener("pagehide", () => stream.getTracks().forEach(track => track.stop()));
+</script>
+</html>
