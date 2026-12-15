@@ -1,0 +1,10 @@
+{
+  "origin": "west end line at south sideline",
+  "x_axis": "east",
+  "y_axis": "north",
+  "length_yd": 120,
+  "width_yd": 53.333333333333336,
+  "end_zone_yd": 10,
+  "yard_line_spacing_yd": 5,
+  "hash_yards_from_sideline": 23.583333333333332
+}
