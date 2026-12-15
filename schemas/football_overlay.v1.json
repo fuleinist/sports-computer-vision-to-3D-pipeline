@@ -1,0 +1,43 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema", "session_id", "epoch", "seq", "time_basis", "source_time_us",
+    "shot", "calibration_revision", "game_id", "play_id", "attacking_direction",
+    "provenance", "valid", "reason", "players"
+  ],
+  "properties": {
+    "schema": {"const": "football_overlay.v1"},
+    "session_id": {"type": "string", "minLength": 1},
+    "epoch": {"type": "integer", "minimum": 0},
+    "seq": {"type": "integer", "minimum": 0},
+    "time_basis": {"enum": ["media", "capture"]},
+    "source_time_us": {"type": "integer", "minimum": 0},
+    "shot": {"type": "integer", "minimum": 1},
+    "calibration_revision": {"type": "integer", "minimum": 0},
+    "game_id": {"type": ["string", "null"]},
+    "play_id": {"type": ["string", "null"]},
+    "attacking_direction": {"enum": ["+X", "-X", null]},
+    "provenance": {"enum": ["fixture_pixels", "source_only"]},
+    "valid": {"type": "boolean"},
+    "reason": {"type": ["string", "null"]},
+    "players": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["track_id", "x_m", "y_m", "confidence"],
+        "properties": {
+          "track_id": {"type": "integer", "minimum": 1},
+          "x_m": {"type": "number", "minimum": 0, "maximum": 109.728},
+          "y_m": {"type": "number", "minimum": 0, "maximum": 48.768},
+          "confidence": {"type": "number", "minimum": 0, "maximum": 1}
+        }
+      }
+    }
+  },
+  "if": {"properties": {"valid": {"const": false}}},
+  "then": {"properties": {"players": {"maxItems": 0}, "reason": {"type": "string", "minLength": 1}}},
+  "else": {"properties": {"reason": {"type": "null"}}}
+}

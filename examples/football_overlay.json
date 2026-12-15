@@ -1,0 +1,17 @@
+{
+  "schema": "football_overlay.v1",
+  "session_id": "local-demo",
+  "epoch": 0,
+  "seq": 1,
+  "time_basis": "media",
+  "source_time_us": 100000,
+  "shot": 1,
+  "calibration_revision": 1,
+  "game_id": null,
+  "play_id": null,
+  "attacking_direction": null,
+  "provenance": "fixture_pixels",
+  "valid": true,
+  "reason": null,
+  "players": [{"track_id": 1, "x_m": 27.432, "y_m": 18.288, "confidence": 1}]
+}
