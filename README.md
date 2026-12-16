@@ -100,6 +100,33 @@ Ankles can be elevated or occluded and the trusted region excludes some
 visible players. Full-play validation needs a cleared, labeled wide shot.
 Browser integration and live throughput are outside this offline step.
 
+## Phase 2.5: offline football trail experiment
+
+```sh
+python -m src.pipeline.ball_report data/clips data/ball-report
+```
+
+Supply the local 1280×720, 29.97 fps clips and Phase 1 `tracks.jsonl`
+files named in `configs/football-ball.json`. The output directory must be
+new. FFmpeg with libx264 writes `ball.mp4` with full shots, slow replays
+and a scorecard. `metrics.json` counts source frames only.
+
+Each shot has a zero-based `[start, stop)` interval, a manual search box
+`[x, y, width, height]` in pixels and a snap direction (−1 left, +1 right,
+0 for the larger sideline ball). The detector links compact dark objects
+into one moving run. Solid yellow requires two detections. Dashes mark a
+single interpolated frame or up to ten frames following the designated
+player's wrists after a plausible catch. These are image positions only:
+no field homography, depth or airborne reconstruction.
+
+- Detection rate is `detected / frames`. Continuity is `longest_run / frames`,
+  including estimates. Neither measures correctness.
+- `hits / labeled` counts detections within 10 pixels of approximate visible
+  centers starting at `first_label`. Labels are used only for scoring.
+  The areas, IDs and thresholds were chosen on these shots, so this is a
+  spot check, not held-out accuracy. The dropout reruns part of the original
+  with detection disabled at `drop`; exclude it from aggregate scores.
+
 ## Architecture Overview
 
 1. **Ingest & Sync:** Normalize variable-framerate footage to constant framerate (CFR).

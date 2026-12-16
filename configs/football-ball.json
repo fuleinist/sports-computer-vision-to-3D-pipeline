@@ -1,0 +1,35 @@
+[
+  {
+    "name": "Original", "video": "phase2-source.mkv", "start": 280, "stop": 360,
+    "roi": [816,265,198,105], "direction": 1, "tracks": "original-rerun/tracks.jsonl", "receiver": 14,
+    "first_label": 340, "centers": [[844,339],[857,330],[873,324],[889,317],[905,312],[920,305],[936,301],[951,298],[966,294],[979,291]]
+  },
+  {
+    "name": "Midfield", "video": "play-25.mkv", "start": 0, "stop": 75,
+    "roi": [345,212,175,116], "direction": -1, "tracks": "midfield/tracks.jsonl", "receiver": 6,
+    "first_label": 65, "centers": [[439,278],[419,273],[398,272],[381,271],[378,272],[376,274],[375,277]]
+  },
+  {
+    "name": "Red zone", "video": "play-58.mkv", "start": 0, "stop": 75,
+    "roi": [875,244,168,108], "direction": 1, "tracks": "redzone/tracks.jsonl", "receiver": 2,
+    "first_label": 56, "centers": [[929,306],[944,304],[955,301],[975,294],[987,294],[997,294],[1014,292]]
+  },
+  {
+    "name": "Sideline bounce", "video": "play-57.mkv", "start": 0, "stop": 22,
+    "roi": [325,270,350,285], "direction": 0,
+    "first_label": 0, "centers": [[431,356],[433,363],[433,367],[435,380],[437,392],[438,409],[437,427],[439,452],[448,455],[460,453],[474,450],[486,451],[499,447],[513,443]]
+  },
+  {
+    "name": "Crowd control", "video": "phase2-source.mkv", "start": 0, "stop": 60,
+    "roi": [816,265,198,105], "direction": 1
+  },
+  {
+    "name": "Coach control", "video": "phase2-source.mkv", "start": 226, "stop": 265,
+    "roi": [816,265,198,105], "direction": 1
+  },
+  {
+    "name": "Original / dropout", "video": "phase2-source.mkv", "start": 336, "stop": 360,
+    "roi": [816,265,198,105], "direction": 1, "tracks": "original-rerun/tracks.jsonl", "receiver": 14,
+    "drop": 345, "first_label": 340, "centers": [[844,339],[857,330],[873,324],[889,317],[905,312],[920,305],[936,301],[951,298],[966,294],[979,291]]
+  }
+]
