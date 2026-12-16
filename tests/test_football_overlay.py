@@ -6,7 +6,8 @@ from unittest.mock import MagicMock, patch
 import cv2
 import numpy as np
 
-from src.pipeline.football_overlay import calibrate, positions, run
+from src.pipeline.football_overlay import calibrate, run, spot_check
+from src.pipeline.football_players import PlayerProjection, foot, jersey
 from src.pipeline.homography import Calibration
 from src.sports.american_football import YARD, nfl
 
@@ -35,6 +36,12 @@ class FieldTest(unittest.TestCase):
         self.check: list[list[float]] = [[80, 120, 15, 15], [240, 120, 35, 15]]
         self.spec = {"fit": self.fit, "check": self.check}
         self.camera = calibrate(self.gray, self.spec, self.field)
+        self.frame = cv2.cvtColor(self.gray, cv2.COLOR_GRAY2BGR)
+        self.projection = PlayerProjection(self.field, {5}, [])
+
+    def step(self, index: int, tracks: list[dict], interval: int = 40000) -> list[dict]:
+        row = {"frame": index, "source_time_us": index * interval, "players": tracks}
+        return self.projection.step(row, self.frame, self.camera)
 
     def test_metric_coordinates_ids_filters_and_order(self) -> None:
         tracks = [
@@ -46,10 +53,8 @@ class FieldTest(unittest.TestCase):
             person(6, 130, float("nan")),
             {**person(7, 120), "confidence": 0.25},
         ]
-        for order in (tracks, tracks[::-1]):
-            dots = {
-                p["track_id"]: p for p in positions(order, self.camera, self.field, {5})
-            }
+        for index, order in enumerate((tracks, tracks[::-1])):
+            dots = {p["track_id"]: p for p in self.step(index, order)}
             self.assertEqual(set(dots), {1, 2})
             self.assertAlmostEqual(dots[1]["x_m"], 25 * YARD, places=5)
             self.assertAlmostEqual(dots[2]["x_m"], 30 * YARD, places=5)
@@ -57,6 +62,79 @@ class FieldTest(unittest.TestCase):
             self.assertEqual(dots[1]["confidence"], 0.8)
         self.assertFalse(self.field.contains(np.array([121 * YARD, 1])))
         self.assertFalse(self.field.contains(np.array([1, 54 * YARD])))
+
+    def test_single_ankle_requires_confidence_and_contact_region(self) -> None:
+        track = {**person(1, 160, 0.1), "bbox": [140, 40, 180, 126]}
+        (dot,) = self.step(0, [track])
+        self.assertEqual(dot["method"], "single_ankle")
+        self.assertAlmostEqual(dot["x_m"], 24.5 * YARD, places=5)
+        track["scores"][15] = 0.59
+        self.assertIsNone(foot(track))
+        track["scores"][15] = 0.85
+        for ankle in [[160, 50], [120, 115], [160, 140], [np.nan, 120]]:
+            track["keypoints_2d"][15] = ankle
+            self.assertIsNone(foot(track))
+
+    def test_holds_decay_expire_and_never_cross_invalid_frames(self) -> None:
+        (original,) = self.step(0, [person(1, 160)])
+        for index in range(1, 4):
+            (dot,) = self.step(index, [])
+            self.assertEqual(dot["method"], "held")
+            self.assertEqual(dot["x_m"], original["x_m"])
+            self.assertAlmostEqual(dot["confidence"], 0.8 * 0.7**index)
+        self.assertEqual(self.step(4, []), [])
+        self.step(5, [person(1, 160)])
+        self.assertEqual(self.step(6, [], 60000), [])
+        self.step(7, [person(1, 160)])
+        self.assertEqual(self.step(8, [person(1, 20)]), [])
+        self.step(9, [person(1, 160)])
+        self.camera.valid = False
+        self.assertEqual(self.step(10, []), [])
+        self.camera = calibrate(self.gray, self.spec, self.field)
+        self.assertEqual(self.step(11, []), [])
+
+    def test_jersey_votes_are_local_and_can_abstain(self) -> None:
+        teams = json.loads(
+            (Path(__file__).parents[1] / "configs/football-smoke.json").read_text()
+        )["teams"]
+        self.projection = PlayerProjection(self.field, set(), teams)
+        track = {**person(1, 160), "bbox": [140, 40, 180, 126]}
+        self.frame[:] = (0, 120, 0)
+        self.assertIsNone(jersey(self.frame, track, teams))
+        self.frame[56:80, 148:172] = (120, 115, 10)
+        for index in (0, 1):
+            self.assertEqual(self.step(index, [track])[0]["team"], "Jaguars")
+        self.frame[:] = 240
+        other = {**track, "track_id": 2}
+        self.assertEqual(
+            [p["team"] for p in self.step(2, [track, other])], ["Jaguars", "Steelers"]
+        )
+
+    def test_surface_extension_is_explicit_and_convex(self) -> None:
+        outside = np.array([160, 215])
+        self.assertIsNone(self.camera.project(outside))
+        surface = [[40, 40], [280, 40], [280, 230], [40, 230]]
+        expanded = calibrate(self.gray, self.spec, self.field, surface)
+        self.assertIsNotNone(expanded.project(outside))
+        np.testing.assert_allclose(expanded.matrix, self.camera.matrix)
+        for bad in (surface[:2], surface + [[0, 240]], surface + [[150, 120]]):
+            with self.assertRaises(ValueError):
+                calibrate(self.gray, self.spec, self.field, bad)
+
+    def test_recall_counts_misses_and_prevents_double_matching(self) -> None:
+        players = self.step(0, [person(1, 160), person(2, 161), person(3, 240)])
+        for player in players:
+            player["team"] = "A"
+        labels = {"A": [[160, 120], [80, 120]], "B": [[240, 120]]}
+        record = {"frame": 0, "players": players}
+        result = spot_check(record, labels, self.camera.matrix)
+        self.assertEqual(result["A"], {"matched": 1, "labeled": 2, "median_yd": 0})
+        self.assertEqual(result["B"], {"matched": 0, "labeled": 1, "median_yd": None})
+        self.assertEqual(result["unmatched_dots"], 2)
+        record["players"] = []
+        self.assertEqual(
+            spot_check(record, labels, self.camera.matrix)["A"]["matched"], 0
+        )
 
     def test_holdouts_do_not_influence_fit(self) -> None:
         self.check[0][2] += 0.5
@@ -85,9 +163,7 @@ class FieldTest(unittest.TestCase):
             self.assertTrue(self.camera.check(np.roll(self.gray, dx, axis=1)))
         self.assertFalse(self.camera.check(np.roll(self.gray, 8, axis=1)))
         self.assertFalse(self.camera.check(self.gray))
-        self.assertEqual(
-            positions([person(1, 160)], self.camera, self.field, set()), []
-        )
+        self.assertEqual(self.step(0, [person(1, 160)]), [])
 
     def test_plane_mapping_has_no_football_dimensions_built_in(self) -> None:
         pixels = np.asarray(self.fit + self.check, float)[:, :2]

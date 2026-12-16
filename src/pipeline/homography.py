@@ -16,6 +16,7 @@ class Calibration:
         meters: np.ndarray,
         fit_count: int,
         tolerance_m: float,
+        surface: np.ndarray | None = None,
     ):
         self.shape = reference.shape
         height, width = self.shape
@@ -35,13 +36,28 @@ class Calibration:
         self.area = cv2.contourArea(self.hull)
         if self.area < 0.03 * height * width:
             raise ValueError("Fit landmarks must span the field view")
+        # Optional operator-reviewed playing surface. The drift quorum still
+        # depends on the actual fit landmarks, not the larger display region.
+        if surface is not None:
+            if (
+                surface.ndim != 2
+                or surface.shape[1] != 2
+                or len(surface) < 3
+                or not np.isfinite(surface).all()
+                or np.any(surface < 0)
+                or np.any(surface >= (width, height))
+                or not cv2.isContourConvex(surface.astype(np.float32))
+            ):
+                raise ValueError("Expected an ordered convex surface inside the image")
+            self.hull = surface.astype(np.float32).reshape(-1, 1, 2)
         fit, _ = cv2.findHomography(anchors, meters[:fit_count], method=0)
         if fit is None:
             raise ValueError("Degenerate calibration")
         matrix = np.asarray(fit, dtype=np.float64)
         if not np.isfinite(matrix).all() or np.linalg.matrix_rank(matrix) < 3:
             raise ValueError("Degenerate calibration")
-        depths = anchors @ matrix[2, :2] + matrix[2, 2]
+        region = np.vstack((anchors, self.hull[:, 0]))
+        depths = region @ matrix[2, :2] + matrix[2, 2]
         if depths.min() * depths.max() <= 0:
             raise ValueError("Projective horizon crosses trusted region")
         self.matrix = matrix
