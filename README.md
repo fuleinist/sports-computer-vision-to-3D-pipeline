@@ -51,6 +51,82 @@ ruff check src tests
 mypy --ignore-missing-imports --explicit-package-bases src tests
 ```
 
+## Phase 2: offline NFL field projection
+
+Use the **same video, crop, timestamps and shot** as Phase 1. For the
+[sample](https://www.youtube.com/watch?v=6G8pZ_RmFJI), use the 1280×720 field
+view at frames 280–359 (`--start-frame 280`), not a scaled report video.
+If starting from a 1280×936 report with a footer, recover those pixels first:
+`ffmpeg -i report.mp4 -vf crop=1280:720:0:0 -an -c:v ffv1 data/shot.mkv`.
+Substitute that path in both commands. Use footage you have permission to process.
+
+```sh
+python -m src.pipeline.football_overlay data/shot.mp4 data/run-01/tracks.jsonl \
+  configs/football-smoke.json data/projected-01
+```
+
+The new directory contains `projection.mp4` (cyan field guides, yellow foot
+estimates and an overhead view) and `football_overlay.jsonl` (one
+`football_overlay.v1` record per source frame). IDs belong to one shot.
+The player fields `x_m,y_m` are ground-plane estimates in meters, not 3D
+poses. Confidence is the minimum detector and ankle score, not a probability
+that the location is correct. The sample is unlinked to a game or play.
+
+For a new shot, copy the JSON and replace the IDs, image size and landmarks:
+
+- At the first tracked frame, manually mark six or more well-spaced painted
+  intersections in `fit`, plus at least two **different** ones in `check`.
+  Each row is `[pixel_x, pixel_y, field_x_yards, field_y_yards]`, pixels from
+  top left. Do not use broadcast graphics. Use the same physical end A
+  throughout; in the example A is on the left, +X toward the right end B,
+  +Y from the far sideline toward the camera. Goal lines are X=10 and 110,
+  so the two 20s are X=30 and 90. Set `attacking_direction` independently.
+- Verify the field half visually: a consistent mirror can fit just as well.
+  The runner rejects any marked point over one yard from its target and
+  prints errors for the withheld checks only. It projects ankle midpoints
+  within the fit polygon and field if all three scores are ≥0.5. Put officials'
+  shot-local IDs in `exclude_ids`. Review exclusions if IDs switch.
+- The drift check compares marked patches to a fixed reference before each
+  output. It requires a spatially distributed majority (at least four) to
+  match within seven pixels at correlation ≥0.70. These are sample-specific
+  heuristics: occlusion can stop output and repetitive markings can fool it.
+  Loss of alignment emits `valid:false`, `reason:"recalibration_required"`
+  and `players:[]` until another manual entry in `revisions`. At a cut,
+  start a **new** Phase 1 run and shot; don't carry IDs across it.
+
+The sample covers only the alignment and start of a play; the final pan
+triggers suppression. Landmark error measures geometry, not player accuracy.
+Ankles can be elevated or occluded and the trusted region excludes some
+visible players. Full-play validation needs a cleared, labeled wide shot.
+Browser integration and live throughput are outside this offline step.
+
+## Phase 2.5: offline football trail experiment
+
+```sh
+python -m src.pipeline.ball_report data/clips data/ball-report
+```
+
+Supply the local 1280×720, 29.97 fps clips and Phase 1 `tracks.jsonl`
+files named in `configs/football-ball.json`. The output directory must be
+new. FFmpeg with libx264 writes `ball.mp4` with full shots, slow replays
+and a scorecard. `metrics.json` counts source frames only.
+
+Each shot has a zero-based `[start, stop)` interval, a manual search box
+`[x, y, width, height]` in pixels and a snap direction (−1 left, +1 right,
+0 for the larger sideline ball). The detector links compact dark objects
+into one moving run. Solid yellow requires two detections. Dashes mark a
+single interpolated frame or up to ten frames following the designated
+player's wrists after a plausible catch. These are image positions only:
+no field homography, depth or airborne reconstruction.
+
+- Detection rate is `detected / frames`. Continuity is `longest_run / frames`,
+  including estimates. Neither measures correctness.
+- `hits / labeled` counts detections within 10 pixels of approximate visible
+  centers starting at `first_label`. Labels are used only for scoring.
+  The areas, IDs and thresholds were chosen on these shots, so this is a
+  spot check, not held-out accuracy. The dropout reruns part of the original
+  with detection disabled at `drop`; exclude it from aggregate scores.
+
 ## Architecture Overview
 
 1. **Ingest & Sync:** Normalize variable-framerate footage to constant framerate (CFR).
